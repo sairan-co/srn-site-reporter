@@ -11,7 +11,7 @@ namespace SrnSiteReporter;
  */
 class Reporter
 {
-	const FORMAT = 1;
+	const FORMAT = 2;
 
 	/**
 	 * @return array
@@ -26,6 +26,7 @@ class Reporter
 
 		$coreUpdates = get_site_transient('update_core');
 		$pluginUpdates = get_site_transient('update_plugins');
+		$themeUpdates = get_site_transient('update_themes');
 		$webServer = isset($_SERVER['SERVER_SOFTWARE']) && is_string($_SERVER['SERVER_SOFTWARE'])
 			? $_SERVER['SERVER_SOFTWARE']
 			: '';
@@ -40,12 +41,16 @@ class Reporter
 			'site' => array(
 				'home_url' => home_url('/'),
 				'site_url' => site_url('/'),
+				'home_option' => (string) get_option('home'),
+				'siteurl_option' => (string) get_option('siteurl'),
+				'blog_public' => (string) get_option('blog_public', '1') !== '0',
 				'multisite' => is_multisite(),
 			),
 			'wordpress' => array(
 				'version' => (string) $wp_version,
 				'updates' => self::coreUpdates($coreUpdates),
 				'updates_checked_at' => self::checkedAt($coreUpdates),
+				'auto_update' => self::coreAutoUpdate(),
 			),
 			'php' => array(
 				'version' => PHP_VERSION,
@@ -56,6 +61,10 @@ class Reporter
 			'web_server' => $webServer,
 			'plugins' => self::plugins($pluginUpdates),
 			'plugins_updates_checked_at' => self::checkedAt($pluginUpdates),
+			'themes' => self::themes($themeUpdates),
+			'themes_updates_checked_at' => self::checkedAt($themeUpdates),
+			'debug' => self::debug(),
+			'users' => self::users(),
 		);
 	}
 
@@ -83,6 +92,31 @@ class Reporter
 	}
 
 	/**
+	 * WordPress 本体の自動更新を決める設定（定数と、管理画面の「更新」の設定）。
+	 * フィルターで変えている場合は分からないので、値をそのまま返して判定は管理サーバーに任せる。
+	 *
+	 * @return array
+	 */
+	private static function coreAutoUpdate()
+	{
+		$constant = null;
+		if (defined('WP_AUTO_UPDATE_CORE')) {
+			$value = constant('WP_AUTO_UPDATE_CORE');
+			$constant = is_bool($value) || is_string($value) ? $value : (string) $value;
+		}
+
+		$major = get_site_option('auto_update_core_major', null);
+
+		return array(
+			'wp_auto_update_core' => $constant,
+			'automatic_updater_disabled' => defined('AUTOMATIC_UPDATER_DISABLED')
+				? (bool) constant('AUTOMATIC_UPDATER_DISABLED')
+				: null,
+			'major_option' => is_string($major) ? $major : null,
+		);
+	}
+
+	/**
 	 * プラグインの一覧。更新の有無は、WordPress が最後に確認したときの記録から。
 	 *
 	 * @param mixed $transient
@@ -93,6 +127,7 @@ class Reporter
 		$updates = is_object($transient) && isset($transient->response) && is_array($transient->response)
 			? $transient->response
 			: array();
+		$autoUpdates = self::autoUpdateItems('plugin');
 		$plugins = array();
 
 		foreach (get_plugins() as $file => $plugin) {
@@ -108,10 +143,101 @@ class Reporter
 				'active' => is_plugin_active($file),
 				'network_active' => is_multisite() && is_plugin_active_for_network($file),
 				'update' => $newVersion,
+				'auto_update' => $autoUpdates === null ? null : in_array($file, $autoUpdates, true),
 			);
 		}
 
 		return $plugins;
+	}
+
+	/**
+	 * テーマの一覧。更新の有無は、WordPress が最後に確認したときの記録から。
+	 * template が自分と違うテーマは子テーマで、template が親テーマのディレクトリ名。
+	 *
+	 * @param mixed $transient
+	 * @return array
+	 */
+	private static function themes($transient)
+	{
+		$updates = is_object($transient) && isset($transient->response) && is_array($transient->response)
+			? $transient->response
+			: array();
+		$autoUpdates = self::autoUpdateItems('theme');
+		$active = get_stylesheet();
+		$themes = array();
+
+		foreach (wp_get_themes() as $stylesheet => $theme) {
+			$stylesheet = (string) $stylesheet;
+			$newVersion = null;
+			if (isset($updates[$stylesheet]['new_version'])) {
+				$newVersion = (string) $updates[$stylesheet]['new_version'];
+			}
+
+			$themes[] = array(
+				'stylesheet' => $stylesheet,
+				'template' => (string) $theme->get_template(),
+				'name' => (string) $theme->get('Name'),
+				'version' => (string) $theme->get('Version'),
+				'active' => $stylesheet === $active,
+				'update' => $newVersion,
+				'auto_update' => $autoUpdates === null ? null : in_array($stylesheet, $autoUpdates, true),
+			);
+		}
+
+		return $themes;
+	}
+
+	/**
+	 * 自動更新をオンにしているプラグインやテーマ（WordPress 5.5 から）。それより前の WordPress では null。
+	 *
+	 * @param string $type plugin または theme
+	 * @return string[]|null
+	 */
+	private static function autoUpdateItems($type)
+	{
+		global $wp_version;
+
+		if (version_compare($wp_version, '5.5', '<')) {
+			return null;
+		}
+
+		$items = get_site_option('auto_update_' . $type . 's', array());
+
+		return is_array($items) ? array_values(array_filter($items, 'is_string')) : array();
+	}
+
+	/**
+	 * エラー表示の設定。WP_DEBUG_LOG はファイルのパスのこともある。
+	 *
+	 * @return array
+	 */
+	private static function debug()
+	{
+		$log = defined('WP_DEBUG_LOG') ? constant('WP_DEBUG_LOG') : false;
+
+		return array(
+			'wp_debug' => defined('WP_DEBUG') && constant('WP_DEBUG'),
+			'wp_debug_display' => defined('WP_DEBUG_DISPLAY') ? (bool) constant('WP_DEBUG_DISPLAY') : null,
+			'wp_debug_log' => is_string($log) ? $log : (bool) $log,
+			'display_errors' => (string) ini_get('display_errors'),
+		);
+	}
+
+	/**
+	 * 管理者の人数（ユーザー名は返さない）。マルチサイトでは特権管理者の人数も返す。
+	 *
+	 * @return array
+	 */
+	private static function users()
+	{
+		$counts = count_users();
+
+		return array(
+			'administrators' => isset($counts['avail_roles']['administrator'])
+				? (int) $counts['avail_roles']['administrator']
+				: 0,
+			'super_admins' => is_multisite() ? count(get_super_admins()) : null,
+		);
 	}
 
 	/**

@@ -22,21 +22,29 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 
 ```json
 {
-	"format": 1,
+	"format": 2,
 	"generated_at": "2026-12-03T06:00:00+00:00",
 	"reporter": {
-		"version": "0.1.0",
+		"version": "0.2.0",
 		"updater": true
 	},
 	"site": {
 		"home_url": "https://example.com/",
 		"site_url": "https://example.com/wp/",
+		"home_option": "https://example.com",
+		"siteurl_option": "https://example.com/wp",
+		"blog_public": true,
 		"multisite": false
 	},
 	"wordpress": {
 		"version": "7.0.1",
 		"updates": ["7.0.2"],
-		"updates_checked_at": "2026-12-03T03:12:45+00:00"
+		"updates_checked_at": "2026-12-03T03:12:45+00:00",
+		"auto_update": {
+			"wp_auto_update_core": null,
+			"automatic_updater_disabled": null,
+			"major_option": "unset"
+		}
 	},
 	"php": {
 		"version": "8.3.14"
@@ -52,53 +60,114 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 			"version": "5.3",
 			"active": true,
 			"network_active": false,
-			"update": "5.4"
+			"update": "5.4",
+			"auto_update": false
 		}
 	],
-	"plugins_updates_checked_at": "2026-12-03T03:12:46+00:00"
+	"plugins_updates_checked_at": "2026-12-03T03:12:46+00:00",
+	"themes": [
+		{
+			"stylesheet": "example-child",
+			"template": "twentytwentyfive",
+			"name": "Example Child",
+			"version": "1.0.0",
+			"active": true,
+			"update": null,
+			"auto_update": false
+		},
+		{
+			"stylesheet": "twentytwentyfive",
+			"template": "twentytwentyfive",
+			"name": "Twenty Twenty-Five",
+			"version": "1.3",
+			"active": false,
+			"update": "1.4",
+			"auto_update": true
+		}
+	],
+	"themes_updates_checked_at": "2026-12-03T03:12:47+00:00",
+	"debug": {
+		"wp_debug": false,
+		"wp_debug_display": true,
+		"wp_debug_log": false,
+		"display_errors": "0"
+	},
+	"users": {
+		"administrators": 2,
+		"super_admins": null
+	}
 }
 ```
 
 ## 項目
 
-日時はすべて ISO 8601 形式の UTC です。
+日時はすべて ISO 8601 形式の UTC です。「版」の列は、その項目が加わった format です（format 1 の子機は、その項目を返しません）。
 
-| 項目 | 型 | 内容 |
-|---|---|---|
-| `format` | 整数 | この形式の版。今は `1` |
-| `generated_at` | 文字列 | 情報を作った日時 |
-| `reporter.version` | 文字列 | SRN Site Reporter のバージョン |
-| `reporter.updater` | 真偽値 | 自動更新が使えるか（PHP 7.4 以上・WordPress 5.9 以上で `true`） |
-| `site.home_url` | 文字列 | サイトのアドレス（`home_url('/')`） |
-| `site.site_url` | 文字列 | WordPress のアドレス（`site_url('/')`）。WordPress をサブディレクトリに入れているときは `home_url` と違う |
-| `site.multisite` | 真偽値 | マルチサイトか |
-| `wordpress.version` | 文字列 | WordPress 本体のバージョン |
-| `wordpress.updates` | 文字列の配列 | 今より新しい版。WordPress が最後に更新を確認したときの記録で、なければ空の配列 |
-| `wordpress.updates_checked_at` | 文字列 / null | WordPress が本体の更新を最後に確認した日時。記録がなければ `null` |
-| `php.version` | 文字列 | PHP のバージョン（`PHP_VERSION`） |
-| `database.server` | 文字列 | DB サーバーのバージョン（`SELECT VERSION()` の結果）。MariaDB は `10.6.12-MariaDB-log` のように名前が入る。取れなければ空文字 |
-| `web_server` | 文字列 | `$_SERVER['SERVER_SOFTWARE']` のまま。サーバーの設定で `Apache` のように名前だけのこともある。取れなければ空文字 |
-| `plugins` | 配列 | インストールされているプラグイン（有効・無効の両方）。下の表 |
-| `plugins_updates_checked_at` | 文字列 / null | WordPress がプラグインの更新を最後に確認した日時。記録がなければ `null` |
+| 項目 | 型 | 版 | 内容 |
+|---|---|---|---|
+| `format` | 整数 | 1 | この形式の版。今は `2` |
+| `generated_at` | 文字列 | 1 | 情報を作った日時 |
+| `reporter.version` | 文字列 | 1 | SRN Site Reporter のバージョン |
+| `reporter.updater` | 真偽値 | 1 | 自動更新が使えるか（PHP 7.4 以上・WordPress 5.9 以上で `true`） |
+| `site.home_url` | 文字列 | 1 | サイトのアドレス（`home_url('/')`） |
+| `site.site_url` | 文字列 | 1 | WordPress のアドレス（`site_url('/')`）。WordPress をサブディレクトリに入れているときは `home_url` と違う |
+| `site.home_option` | 文字列 | 2 | 設定画面の「サイトアドレス」の値そのまま（`get_option('home')`）。`home_url()` はプラグインが書き換えることがあるので、HTTPS 化の確認にはこちらを使う |
+| `site.siteurl_option` | 文字列 | 2 | 設定画面の「WordPress アドレス」の値そのまま（`get_option('siteurl')`） |
+| `site.blog_public` | 真偽値 | 2 | 検索エンジンに表示を許しているか。「検索エンジンがサイトをインデックスしないようにする」がオンなら `false` |
+| `site.multisite` | 真偽値 | 1 | マルチサイトか |
+| `wordpress.version` | 文字列 | 1 | WordPress 本体のバージョン |
+| `wordpress.updates` | 文字列の配列 | 1 | 今より新しい版。WordPress が最後に更新を確認したときの記録で、なければ空の配列 |
+| `wordpress.updates_checked_at` | 文字列 / null | 1 | WordPress が本体の更新を最後に確認した日時。記録がなければ `null` |
+| `wordpress.auto_update.wp_auto_update_core` | 真偽値 / 文字列 / null | 2 | 定数 `WP_AUTO_UPDATE_CORE` の値（`true`、`false`、`'minor'` など）。定義されていなければ `null` |
+| `wordpress.auto_update.automatic_updater_disabled` | 真偽値 / null | 2 | 定数 `AUTOMATIC_UPDATER_DISABLED` の値。定義されていなければ `null` |
+| `wordpress.auto_update.major_option` | 文字列 / null | 2 | 管理画面の「更新」での、メジャーバージョンの自動更新の設定（`auto_update_core_major`。`'enabled'` か `'unset'`）。設定したことがなければ `null` |
+| `php.version` | 文字列 | 1 | PHP のバージョン（`PHP_VERSION`） |
+| `database.server` | 文字列 | 1 | DB サーバーのバージョン（`SELECT VERSION()` の結果）。MariaDB は `10.6.12-MariaDB-log` のように名前が入る。取れなければ空文字 |
+| `web_server` | 文字列 | 1 | `$_SERVER['SERVER_SOFTWARE']` のまま。サーバーの設定で `Apache` のように名前だけのこともある。取れなければ空文字 |
+| `plugins` | 配列 | 1 | インストールされているプラグイン（有効・無効の両方）。下の表 |
+| `plugins_updates_checked_at` | 文字列 / null | 1 | WordPress がプラグインの更新を最後に確認した日時。記録がなければ `null` |
+| `themes` | 配列 | 2 | インストールされているテーマ（有効・無効の両方）。下の表 |
+| `themes_updates_checked_at` | 文字列 / null | 2 | WordPress がテーマの更新を最後に確認した日時。記録がなければ `null` |
+| `debug.wp_debug` | 真偽値 | 2 | 定数 `WP_DEBUG` がオンか |
+| `debug.wp_debug_display` | 真偽値 / null | 2 | 定数 `WP_DEBUG_DISPLAY` の値。定義されていなければ `null`（WordPress は通常 `true` を定義する。`WP_DEBUG` がオフのときは効かない） |
+| `debug.wp_debug_log` | 真偽値 / 文字列 | 2 | 定数 `WP_DEBUG_LOG` の値。ログのファイルを指定しているときはそのパス |
+| `debug.display_errors` | 文字列 | 2 | PHP の `display_errors` の値（`ini_get()` のまま。`'0'`、`'1'`、`'On'`、`''` など） |
+| `users.administrators` | 整数 | 2 | 管理者（administrator）の人数。マルチサイトでは問い合わせたサイトの人数。ユーザー名は返さない |
+| `users.super_admins` | 整数 / null | 2 | マルチサイトの特権管理者の人数。マルチサイトでなければ `null` |
 
 ### `plugins` の各項目
 
-| 項目 | 型 | 内容 |
-|---|---|---|
-| `file` | 文字列 | プラグインのファイル（例：`akismet/akismet.php`）。プラグインを見分ける値 |
-| `name` | 文字列 | プラグインの名前（ヘッダーの `Plugin Name` のまま） |
-| `version` | 文字列 | インストールされているバージョン |
-| `active` | 真偽値 | 有効か |
-| `network_active` | 真偽値 | マルチサイトでネットワーク全体で有効か |
-| `update` | 文字列 / null | 新しい版のバージョン。更新がなければ `null` |
+| 項目 | 型 | 版 | 内容 |
+|---|---|---|---|
+| `file` | 文字列 | 1 | プラグインのファイル（例：`akismet/akismet.php`）。プラグインを見分ける値 |
+| `name` | 文字列 | 1 | プラグインの名前（ヘッダーの `Plugin Name` のまま） |
+| `version` | 文字列 | 1 | インストールされているバージョン |
+| `active` | 真偽値 | 1 | 有効か |
+| `network_active` | 真偽値 | 1 | マルチサイトでネットワーク全体で有効か |
+| `update` | 文字列 / null | 1 | 新しい版のバージョン。更新がなければ `null` |
+| `auto_update` | 真偽値 / null | 2 | 管理画面で自動更新をオンにしているか。WordPress 5.5 より前は `null` |
+
+### `themes` の各項目
+
+| 項目 | 型 | 版 | 内容 |
+|---|---|---|---|
+| `stylesheet` | 文字列 | 2 | テーマのディレクトリ名。テーマを見分ける値 |
+| `template` | 文字列 | 2 | 親テーマのディレクトリ名。`stylesheet` と違えば子テーマ |
+| `name` | 文字列 | 2 | テーマの名前（ヘッダーの `Theme Name` のまま） |
+| `version` | 文字列 | 2 | インストールされているバージョン |
+| `active` | 真偽値 | 2 | 有効なテーマか（子テーマを使っているときは、子テーマだけが `true`。親テーマは `template` で分かる） |
+| `update` | 文字列 / null | 2 | 新しい版のバージョン。更新がなければ `null` |
+| `auto_update` | 真偽値 / null | 2 | 管理画面で自動更新をオンにしているか。WordPress 5.5 より前は `null` |
 
 ## 注意
 
 - 更新の有無は、WordPress が定期的に行う確認の記録を読んでいるだけです。このプラグインからは更新の確認（外部への通信）をしません。WP-Cron が動いていないサイトでは記録が古いことがあるので、`*_updates_checked_at` で確かめてください。
 - `name` などの文字列は各プラグインが自由に書いた値です。管理サーバーは、信用できない入力として扱い、表示するときはエスケープしてください。
+- 自動更新は、ほかのプラグインやテーマがフィルター（`auto_update_core`、`auto_update_plugin` など）で変えていることがあります。ここで返すのは定数と管理画面の設定だけなので、実際の動きと違うことがあります。
 
 ## 変更履歴
 
 | format | プラグインの版 | 内容 |
 |---|---|---|
+| 2 | 0.2.0 | 項目を追加（サイトアドレスの設定値、検索エンジンの表示設定、本体の自動更新の設定、プラグインの自動更新、テーマの一覧、エラー表示の設定、管理者の人数）。format 1 の項目は変えていない |
 | 1 | 0.1.0 | 最初の形式 |
