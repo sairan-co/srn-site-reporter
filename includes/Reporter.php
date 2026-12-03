@@ -11,7 +11,7 @@ namespace SrnSiteReporter;
  */
 class Reporter
 {
-	const FORMAT = 2;
+	const FORMAT = 3;
 
 	/**
 	 * @return array
@@ -24,6 +24,7 @@ class Reporter
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
+		$installed = get_plugins();
 		$coreUpdates = get_site_transient('update_core');
 		$pluginUpdates = get_site_transient('update_plugins');
 		$themeUpdates = get_site_transient('update_themes');
@@ -59,12 +60,13 @@ class Reporter
 				'server' => self::databaseServer(),
 			),
 			'web_server' => $webServer,
-			'plugins' => self::plugins($pluginUpdates),
+			'plugins' => self::plugins($installed, $pluginUpdates),
 			'plugins_updates_checked_at' => self::checkedAt($pluginUpdates),
 			'themes' => self::themes($themeUpdates),
 			'themes_updates_checked_at' => self::checkedAt($themeUpdates),
 			'debug' => self::debug(),
 			'users' => self::users(),
+			'backups' => Backups::collect($installed),
 		);
 	}
 
@@ -119,10 +121,11 @@ class Reporter
 	/**
 	 * プラグインの一覧。更新の有無は、WordPress が最後に確認したときの記録から。
 	 *
+	 * @param array $installed get_plugins() の結果
 	 * @param mixed $transient
 	 * @return array
 	 */
-	private static function plugins($transient)
+	private static function plugins($installed, $transient)
 	{
 		$updates = is_object($transient) && isset($transient->response) && is_array($transient->response)
 			? $transient->response
@@ -130,7 +133,7 @@ class Reporter
 		$autoUpdates = self::autoUpdateItems('plugin');
 		$plugins = array();
 
-		foreach (get_plugins() as $file => $plugin) {
+		foreach ($installed as $file => $plugin) {
 			$newVersion = null;
 			if (isset($updates[$file]) && is_object($updates[$file]) && isset($updates[$file]->new_version)) {
 				$newVersion = (string) $updates[$file]->new_version;

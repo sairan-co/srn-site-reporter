@@ -22,10 +22,10 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 
 ```json
 {
-	"format": 2,
+	"format": 3,
 	"generated_at": "2026-12-03T06:00:00+00:00",
 	"reporter": {
-		"version": "0.2.0",
+		"version": "0.3.0",
 		"updater": true
 	},
 	"site": {
@@ -95,7 +95,17 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 	"users": {
 		"administrators": 2,
 		"super_admins": null
-	}
+	},
+	"backups": [
+		{
+			"plugin": "wpvivid",
+			"active": true,
+			"last_run_at": "2026-12-03T03:00:12+00:00",
+			"last_run_success": true,
+			"last_success_at": "2026-12-03T03:00:12+00:00",
+			"remote": ["googledrive"]
+		}
+	]
 }
 ```
 
@@ -105,7 +115,7 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 
 | 項目 | 型 | 版 | 内容 |
 |---|---|---|---|
-| `format` | 整数 | 1 | この形式の版。今は `2` |
+| `format` | 整数 | 1 | この形式の版。今は `3` |
 | `generated_at` | 文字列 | 1 | 情報を作った日時 |
 | `reporter.version` | 文字列 | 1 | SRN Site Reporter のバージョン |
 | `reporter.updater` | 真偽値 | 1 | 自動更新が使えるか（PHP 7.4 以上・WordPress 5.9 以上で `true`） |
@@ -134,6 +144,7 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 | `debug.display_errors` | 文字列 | 2 | PHP の `display_errors` の値（`ini_get()` のまま。`'0'`、`'1'`、`'On'`、`''` など） |
 | `users.administrators` | 整数 | 2 | 管理者（administrator）の人数。マルチサイトでは問い合わせたサイトの人数。ユーザー名は返さない |
 | `users.super_admins` | 整数 / null | 2 | マルチサイトの特権管理者の人数。マルチサイトでなければ `null` |
+| `backups` | 配列 | 3 | 入っているバックアッププラグイン（UpdraftPlus、WPvivid）ごとの記録。どちらも入っていなければ空の配列。下の表 |
 
 ### `plugins` の各項目
 
@@ -159,6 +170,19 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 | `update` | 文字列 / null | 2 | 新しい版のバージョン。更新がなければ `null` |
 | `auto_update` | 真偽値 / null | 2 | 管理画面で自動更新をオンにしているか。WordPress 5.5 より前は `null` |
 
+### `backups` の各項目
+
+各プラグインが WordPress の設定に残している記録を読んだものです。保存先の設定にはクラウドの認証情報が入っているので、種類の名前だけを返します。
+
+| 項目 | 型 | 版 | 内容 |
+|---|---|---|---|
+| `plugin` | 文字列 | 3 | `updraftplus`（`updraftplus/` のプラグイン）か `wpvivid`（`wpvivid-backuprestore/` のプラグイン） |
+| `active` | 真偽値 | 3 | プラグインが有効か。無効ならバックアップは動いていない |
+| `last_run_at` | 文字列 / null | 3 | 最後にバックアップを実行した日時。記録がなければ `null`（UpdraftPlus は `updraft_last_backup`、WPvivid は `wpvivid_backup_reports`） |
+| `last_run_success` | 真偽値 / null | 3 | 最後の実行が成功したか。記録がなければ `null` |
+| `last_success_at` | 文字列 / null | 3 | 最後に成功した日時。記録がなければ `null`（最後の実行が失敗のときは、残っているバックアップのうち一番新しいもの） |
+| `remote` | 文字列の配列 | 3 | クラウドの保存先の種類（例：`googledrive`、`s3`）。空ならサーバーの中だけに保存。UpdraftPlus は `updraft_service`、WPvivid は `wpvivid_user_history` の `remote_selected` で選んでいる保存先（種類が読めなかったときは `unknown`） |
+
 ## 注意
 
 - 更新の有無は、WordPress が定期的に行う確認の記録を読んでいるだけです。このプラグインからは更新の確認（外部への通信）をしません。WP-Cron が動いていないサイトでは記録が古いことがあるので、`*_updates_checked_at` で確かめてください。
@@ -169,5 +193,6 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 
 | format | プラグインの版 | 内容 |
 |---|---|---|
+| 3 | 0.3.0 | `backups`（バックアッププラグインの最後の実行と成功、保存先の種類）を追加 |
 | 2 | 0.2.0 | 項目を追加（サイトアドレスの設定値、検索エンジンの表示設定、本体の自動更新の設定、プラグインの自動更新、テーマの一覧、エラー表示の設定、管理者の人数）。format 1 の項目は変えていない |
 | 1 | 0.1.0 | 最初の形式 |
