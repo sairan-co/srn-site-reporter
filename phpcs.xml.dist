@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<ruleset name="SRN Site Reporter">
+	<description>PHP 5.6 で動く書き方か（PHPCompatibility）と、PSR-12（インデントはタブ）を検査する</description>
+
+	<file>srn-site-reporter.php</file>
+	<file>uninstall.php</file>
+	<file>includes</file>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+
+	<!-- 子機の本体は PHP 5.6 以上で動かす（vendor/ の自動更新ライブラリは PHP 7.4 以上のときだけ読み込むので対象外） -->
+	<config name="testVersion" value="5.6-"/>
+	<rule ref="PHPCompatibility"/>
+
+	<!-- PSR-12。ただしインデントはタブにする -->
+	<rule ref="PSR12">
+		<exclude name="Generic.WhiteSpace.DisallowTabIndent"/>
+		<!-- WordPress のプラグインの入口のファイルは、定義と処理の実行を同じファイルで行う -->
+		<exclude name="PSR1.Files.SideEffects"/>
+		<!-- 定数の public は PHP 7.1 からの書き方で、PHP 5.6 では書けない -->
+		<exclude name="PSR12.Properties.ConstantVisibility"/>
+	</rule>
+	<rule ref="Generic.WhiteSpace.DisallowSpaceIndent"/>
+	<rule ref="Generic.WhiteSpace.ScopeIndent">
+		<properties>
+			<property name="indent" value="4"/>
+			<property name="tabIndent" value="true"/>
+		</properties>
+	</rule>
+</ruleset>
