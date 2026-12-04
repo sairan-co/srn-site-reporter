@@ -1,0 +1,66 @@
+# タグ（v0.3.1 の形）を push すると、配布用の zip を作って GitHub のリリースにする。
+# 各サイトの子機は、最新のリリースに付いている zip から自動更新する（inc2734/wp-github-plugin-updater）。
+#
+# 使う外部のアクションは GitHub 公式の checkout だけにし、版はコミットで固定する。
+# PHP・Composer・zip・gh は、GitHub のサーバー（ubuntu）に最初から入っているものを使う。
+
+name: リリース
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: タグとプラグインのバージョンがそろっているか確かめる
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          header=$(sed -n 's/^ \* Version: *//p' srn-site-reporter.php)
+          constant=$(sed -n "s/^define('SRN_SITE_REPORTER_VERSION', '\(.*\)');$/\1/p" srn-site-reporter.php)
+          echo "タグ：${tag}　ヘッダー：${header}　定数：${constant}"
+          if [ "$tag" != "$header" ] || [ "$tag" != "$constant" ]; then
+            echo "::error::タグとプラグインのバージョン（ヘッダーと SRN_SITE_REPORTER_VERSION）がそろっていません。"
+            exit 1
+          fi
+
+      - name: 書き方の検査（PHP 5.6 で使えない書き方、PSR-12）
+        run: |
+          composer install --no-interaction --no-progress
+          composer lint
+
+      - name: 配布用の zip を作る
+        run: |
+          mkdir build
+          # .gitattributes で export-ignore にした開発用のファイルは入らない
+          git archive --format=tar --prefix=srn-site-reporter/ HEAD | tar -x -C build
+          cd build/srn-site-reporter
+          composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+          rm composer.json composer.lock
+          cd ..
+          zip -rq srn-site-reporter.zip srn-site-reporter
+          unzip -l srn-site-reporter.zip | tail -n 1
+
+      - name: リリースを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # リリースの説明は、タグのメッセージ（git tag -a v0.3.2 -m "…"）。
+          # メッセージのないタグなら、タグを付けたコミットのメッセージ（Co-Authored-By の行は除く）
+          object=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.type + " " + .object.sha')
+          if [ "${object%% *}" = "tag" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/git/tags/${object#* }" --jq '.message' > notes.txt
+          else
+            git log -1 --format=%B | grep -v '^Co-Authored-By:' > notes.txt
+          fi
+          gh release create "$GITHUB_REF_NAME" build/srn-site-reporter.zip \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file notes.txt

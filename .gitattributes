@@ -1,6 +1,13 @@
 # テキストファイルはすべて LF にそろえる（サーバーと同じ。core.autocrlf の設定に関係なく LF になる）
 * text=auto eol=lf
 
+# 配布用の zip（GitHub Actions の git archive）に入れない、開発用のファイル
+/.gitattributes  export-ignore
+/.gitignore      export-ignore
+/.github         export-ignore
+/CLAUDE.md       export-ignore
+/phpcs.xml.dist  export-ignore
+
 # バイナリファイル
 *.png   binary
 *.jpg   binary
