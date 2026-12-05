@@ -19,6 +19,11 @@ class Updater
 	private static $enabled = false;
 
 	/**
+	 * @var string プラグイン本体のファイルのパス
+	 */
+	private static $pluginFile = '';
+
+	/**
 	 * @param string $pluginFile プラグイン本体のファイルのパス
 	 */
 	public static function register($pluginFile)
@@ -31,6 +36,7 @@ class Updater
 
 		new \Inc2734\WP_GitHub_Plugin_Updater\Bootstrap(plugin_basename($pluginFile), self::OWNER, self::REPOSITORY);
 		self::$enabled = true;
+		self::$pluginFile = $pluginFile;
 
 		$hook = self::OWNER . '/' . self::REPOSITORY;
 		add_filter('inc2734_github_plugin_updater_transient_response_' . $hook, array(__CLASS__, 'updateResponse'));
@@ -55,6 +61,8 @@ class Updater
 	/**
 	 * 「詳細を表示」の画面のタブを、「説明」（README.md）と「更新履歴」（最新のリリースの説明）の2つにする。
 	 * ライブラリは中身のないタブ（インストール、FAQ など）も作るので、それらは消す。
+	 * 作者はリリースを作った GitHub Actions ではなくプラグインのヘッダーの Author にし、
+	 * 有効インストール数（実際は zip のダウンロード数）は出さない。
 	 *
 	 * @param object $information
 	 * @param object $release GitHub の最新のリリース
@@ -77,10 +85,18 @@ class Updater
 			$parsedown->setSafeMode(true);
 			$title = isset($release->tag_name) && is_string($release->tag_name) ? $release->tag_name : '';
 			$sections['changelog'] = ($title !== '' ? '<h4>' . esc_html($title) . '</h4>' : '')
-				. $parsedown->text($release->body);
+				. $parsedown->text($release->body)
+				. sprintf(
+					'<p>それ以前の更新履歴は、<a href="%s" target="_blank" rel="noopener">GitHub のリリースの一覧</a>で見られます。</p>',
+					esc_url('https://github.com/' . self::OWNER . '/' . self::REPOSITORY . '/releases')
+				);
 		}
 
 		$information->sections = $sections;
+
+		$header = get_file_data(self::$pluginFile, array('author' => 'Author'));
+		$information->author = $header['author'] !== '' ? esc_html($header['author']) : null;
+		unset($information->active_installs);
 
 		return $information;
 	}
