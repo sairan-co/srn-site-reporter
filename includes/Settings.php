@@ -26,7 +26,7 @@ class Settings
 	/**
 	 * 保存されている設定。
 	 *
-	 * @return array{token_hash: string, allowed_ips: string[]}
+	 * @return array{token_hash: string, allowed_ips: string[], quiet_update_emails: bool}
 	 */
 	public static function get()
 	{
@@ -43,6 +43,7 @@ class Settings
 		return array(
 			'token_hash' => $tokenHash,
 			'allowed_ips' => $allowedIps,
+			'quiet_update_emails' => !empty($value['quiet_update_emails']),
 		);
 	}
 
@@ -82,6 +83,7 @@ class Settings
 				'allowed_ips' => isset($input['allowed_ips']) && is_array($input['allowed_ips'])
 					? $input['allowed_ips']
 					: array(),
+				'quiet_update_emails' => !empty($input['quiet_update_emails']),
 			);
 		}
 
@@ -121,6 +123,7 @@ class Settings
 		return array(
 			'token_hash' => $tokenHash,
 			'allowed_ips' => array_values(array_unique($allowedIps)),
+			'quiet_update_emails' => !empty($input['quiet_update_emails']),
 		);
 	}
 
@@ -204,6 +207,25 @@ class Settings
 							<?php else : ?>
 								<p>このサイトでは使えません（PHP 7.4 以上と WordPress 5.9 以上が必要です）。新しい版は手作業で入れ替えてください。</p>
 							<?php endif; ?>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row">自動更新のメール</th>
+						<td>
+							<p>
+								<input
+									type="checkbox"
+									id="srn-site-reporter-quiet-update-emails"
+									name="<?php echo esc_attr($name); ?>[quiet_update_emails]"
+									value="1"
+									<?php checked($settings['quiet_update_emails']); ?>>
+
+								<label for="srn-site-reporter-quiet-update-emails">成功したときのメールを送らない</label>
+							</p>
+							<p class="description">
+								WordPress 本体・プラグイン・テーマの自動更新が成功したときのメールを止めます。失敗したときのメールは送ります。
+								更新の状況を管理サーバーで確認している場合に使ってください。
+							</p>
 						</td>
 					</tr>
 				</table>

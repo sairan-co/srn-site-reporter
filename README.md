@@ -8,10 +8,8 @@ WordPress サイトの状態（WordPress・PHP・データベース・プラグ�
 
 ## 動作環境
 
-| 機能 | 必要なもの |
-|---|---|
-| 情報を返す | PHP 5.6 以上、WordPress 4.7 以上 |
-| 自動更新（GitHub のリリースから） | PHP 7.4 以上、WordPress 5.9 以上 |
+- 情報を返す：PHP 5.6 以上、WordPress 4.7 以上
+- 自動更新（GitHub のリリースから）：PHP 7.4 以上、WordPress 5.9 以上
 
 自動更新の条件を満たさないサイトでも、情報を返す機能は動きます。その場合、新しい版は手作業で入れ替えます。
 
@@ -21,13 +19,9 @@ WordPress サイトの状態（WordPress・PHP・データベース・プラグ�
 2. 「設定」→「SRN Site Reporter」で、管理サーバーで発行したトークンを入力します。管理サーバーの IP アドレスを入れると、それ以外からの問い合わせには返しません。
 3. 自動更新が使えるサイトでは、「ダッシュボード」→「更新」で「もう一度確認する」を押してから、プラグイン一覧でこのプラグインの「自動更新を有効化」を押しておくと、新しい版が出たときに自動で入ります。
    - 有効にした直後は、WordPress がまだ更新を確認していないので「自動更新を有効化」が出ません。「もう一度確認する」を押すと、GitHub のリリースを読み込んで表示されます。
+4. 更新の状況を管理サーバーで確認する場合は、設定の「自動更新のメール」で「成功したときのメールを送らない」をオンにできます。WordPress 本体・プラグイン・テーマの自動更新が成功したときのメールが止まります。失敗したときのメールは届きます。
 
-返す情報の形式は [docs/response-format.md](docs/response-format.md) にあります。
-
-## 開発
-
-- 本体は PHP 5.6 でも動く書き方にします。`composer install` のあと `composer lint` で、PHP 5.6 で使えない書き方がないかと、PSR-12（インデントはタブ）を検査できます。
-- `vendor/` は Git に入れません。配布用の zip を作るときに入れます。
+返す情報の形式は [docs/response-format.md](https://github.com/sairan-co/srn-site-reporter/blob/main/docs/response-format.md) にあります。開発の決まりは [docs/development.md](https://github.com/sairan-co/srn-site-reporter/blob/main/docs/development.md) にあります。
 
 ## ライセンス
 
