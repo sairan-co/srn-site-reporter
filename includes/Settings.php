@@ -21,6 +21,30 @@ class Settings
 	{
 		add_action('admin_init', array(__CLASS__, 'registerSetting'));
 		add_action('admin_menu', array(__CLASS__, 'addPage'));
+		add_filter(
+			'plugin_action_links_' . plugin_basename(dirname(__DIR__) . '/srn-site-reporter.php'),
+			array(__CLASS__, 'addActionLink')
+		);
+	}
+
+	/**
+	 * プラグイン一覧の「無効化」の前に「設定」へのリンクを足す。
+	 *
+	 * @param array $links
+	 * @return array
+	 */
+	public static function addActionLink($links)
+	{
+		if (!is_array($links) || !current_user_can('manage_options')) {
+			return $links;
+		}
+
+		array_unshift(
+			$links,
+			sprintf('<a href="%s">設定</a>', esc_url(admin_url('options-general.php?page=' . self::PAGE)))
+		);
+
+		return $links;
 	}
 
 	/**
@@ -150,6 +174,7 @@ class Settings
 		<div class="wrap">
 			<h1>SRN Site Reporter</h1>
 			<p>許可した管理サーバーからの問い合わせに、このサイトの状態（WordPress・PHP・プラグインのバージョンなど）を返します。サイトの設定や内容は変更しません。</p>
+			<p>バージョン <?php echo esc_html(SRN_SITE_REPORTER_VERSION); ?></p>
 			<?php settings_errors(self::OPTION); ?>
 			<form method="post" action="options.php">
 				<?php settings_fields(self::GROUP); ?>

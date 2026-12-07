@@ -3,7 +3,7 @@
 /**
  * Plugin Name:       SRN Site Reporter
  * Description:       サイトの状態（WordPress・PHP・プラグインのバージョンなど）を、許可した管理サーバーからの問い合わせに返します。読み取り専用で、サイトの設定や内容は変更しません。
- * Version:           0.4.1
+ * Version:           0.4.2
  * Author:            SRN
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('SRN_SITE_REPORTER_VERSION', '0.4.1');
+define('SRN_SITE_REPORTER_VERSION', '0.4.2');
 
 require_once __DIR__ . '/includes/Settings.php';
 require_once __DIR__ . '/includes/Reporter.php';
