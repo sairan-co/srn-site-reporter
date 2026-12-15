@@ -45,8 +45,10 @@ jobs:
           composer install --no-dev --optimize-autoloader --no-interaction --no-progress
           rm composer.json composer.lock
           cd ..
-          zip -rq srn-site-reporter.zip srn-site-reporter
-          unzip -l srn-site-reporter.zip | tail -n 1
+          # 手作業で入れるときに版が分かるよう、zip の名前に版を入れる。中のフォルダ名には入れない（WordPress が別のプラグインとして入れてしまうため）
+          # 自動更新はリリースの最初のファイルを使うので、付ける zip は1つだけにする
+          zip -rq "srn-site-reporter-${GITHUB_REF_NAME#v}.zip" srn-site-reporter
+          unzip -l "srn-site-reporter-${GITHUB_REF_NAME#v}.zip" | tail -n 1
 
       - name: リリースを作る
         env:
@@ -60,7 +62,7 @@ jobs:
           else
             git log -1 --format=%B | grep -v '^Co-Authored-By:' > notes.txt
           fi
-          gh release create "$GITHUB_REF_NAME" build/srn-site-reporter.zip \
+          gh release create "$GITHUB_REF_NAME" "build/srn-site-reporter-${GITHUB_REF_NAME#v}.zip" \
             --verify-tag \
             --title "$GITHUB_REF_NAME" \
             --notes-file notes.txt
