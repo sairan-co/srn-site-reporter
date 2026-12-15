@@ -18,19 +18,49 @@ class Endpoint
 	// トークンとして受け付ける最大の長さ（極端に長い値はハッシュを計算せずに捨てる）
 	const MAX_TOKEN_LENGTH = 256;
 
+	/**
+	 * @var array 返す情報
+	 */
+	private static $data = array();
+
+	/**
+	 * @var int 問い合わせを受けたときの出力バッファの段数
+	 */
+	private static $bufferLevel = 0;
+
 	public static function register()
 	{
-		// テーマやほかの処理より前に応答して終了する
+		// テーマやほかの処理より前に受け付けて、情報を集める
 		add_action('plugins_loaded', array(__CLASS__, 'handle'), 1);
 	}
 
+	/**
+	 * 条件がそろえば情報を集め、テーマの読み込みのあとで返す。
+	 *
+	 * 情報の大半は、テーマなどに値を書き換えられないうちに集める（管理者を隠すコードを仕込まれても、人数が分かるように）。
+	 * 更新の有無だけは、独自の仕組みで知らせるテーマやプラグインが init で準備するので、そのあとで読み足す。
+	 */
 	public static function handle()
 	{
 		if (!self::isAuthorized()) {
 			return;
 		}
 
-		$data = Reporter::collect();
+		self::$data = Reporter::collect();
+		self::$bufferLevel = ob_get_level();
+
+		// 返すまでの間にテーマなどが出力した文字で、JSON が壊れないようにためておく（respond() で捨てる）
+		ob_start();
+		add_action('wp_loaded', array(__CLASS__, 'respond'), 0);
+	}
+
+	public static function respond()
+	{
+		$data = Reporter::addUpdates(self::$data);
+
+		while (ob_get_level() > self::$bufferLevel && ob_end_clean()) {
+			continue;
+		}
 
 		nocache_headers();
 		header('Content-Type: application/json; charset=UTF-8');

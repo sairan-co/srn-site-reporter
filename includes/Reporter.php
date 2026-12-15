@@ -71,6 +71,42 @@ class Reporter
 	}
 
 	/**
+	 * collect() の結果に、プラグインとテーマの更新を読み足す。
+	 *
+	 * WordPress.org 以外から配布されるテーマやプラグインは、WordPress が更新の記録を読むときのフィルターで
+	 * 新しい版を知らせることがある。フィルターはテーマの読み込みや init で登録されるので、そのあとで呼ぶ。
+	 * 更新を隠すフィルターもあるので、collect() で見つかった更新は、ここで見つからなくても消さない。
+	 *
+	 * @param array $data collect() の結果
+	 * @return array
+	 */
+	public static function addUpdates($data)
+	{
+		foreach (array('plugins' => 'file', 'themes' => 'stylesheet') as $type => $key) {
+			$transient = get_site_transient('update_' . $type);
+
+			if (!is_object($transient) || !isset($transient->response) || !is_array($transient->response)) {
+				continue;
+			}
+
+			foreach ($data[$type] as $index => $item) {
+				if (!isset($transient->response[$item[$key]])) {
+					continue;
+				}
+
+				// プラグインはオブジェクト、テーマは配列で入っている
+				$update = (array) $transient->response[$item[$key]];
+
+				if (isset($update['new_version']) && is_scalar($update['new_version'])) {
+					$data[$type][$index]['update'] = (string) $update['new_version'];
+				}
+			}
+		}
+
+		return $data;
+	}
+
+	/**
 	 * WordPress 本体の、今より新しい版の一覧（WordPress が最後に確認したときの記録から）。
 	 *
 	 * @param mixed $transient
