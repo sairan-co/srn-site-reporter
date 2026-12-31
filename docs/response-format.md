@@ -22,10 +22,10 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 
 ```json
 {
-	"format": 3,
+	"format": 4,
 	"generated_at": "2026-12-03T06:00:00+00:00",
 	"reporter": {
-		"version": "0.3.0",
+		"version": "0.5.0",
 		"updater": true
 	},
 	"site": {
@@ -47,12 +47,24 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 		}
 	},
 	"php": {
-		"version": "8.3.14"
+		"version": "8.3.14",
+		"limits": {
+			"memory_limit": "256M",
+			"upload_max_filesize": "64M",
+			"post_max_size": "64M",
+			"max_execution_time": "30",
+			"wp_memory_limit": "40M",
+			"wp_max_memory_limit": "256M"
+		}
 	},
 	"database": {
 		"server": "10.6.12-MariaDB-log"
 	},
 	"web_server": "Apache",
+	"hosts": {
+		"db": "mysql123.db.example.jp",
+		"web": "www123.example.jp"
+	},
 	"plugins": [
 		{
 			"file": "akismet/akismet.php",
@@ -86,6 +98,20 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 		}
 	],
 	"themes_updates_checked_at": "2026-12-03T03:12:47+00:00",
+	"mu_plugins": [
+		{
+			"file": "example-loader.php",
+			"name": "Example Loader",
+			"version": "1.0.0"
+		}
+	],
+	"dropins": [
+		{
+			"file": "object-cache.php",
+			"name": "Example Object Cache",
+			"version": null
+		}
+	],
 	"debug": {
 		"wp_debug": false,
 		"wp_debug_display": true,
@@ -115,7 +141,7 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 
 | 項目 | 型 | 版 | 内容 |
 |---|---|---|---|
-| `format` | 整数 | 1 | この形式の版。今は `3` |
+| `format` | 整数 | 1 | この形式の版。今は `4` |
 | `generated_at` | 文字列 | 1 | 情報を作った日時 |
 | `reporter.version` | 文字列 | 1 | SRN Site Reporter のバージョン |
 | `reporter.updater` | 真偽値 | 1 | 自動更新が使えるか（PHP 7.4 以上・WordPress 5.9 以上で `true`） |
@@ -132,12 +158,22 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 | `wordpress.auto_update.automatic_updater_disabled` | 真偽値 / null | 2 | 定数 `AUTOMATIC_UPDATER_DISABLED` の値。定義されていなければ `null` |
 | `wordpress.auto_update.major_option` | 文字列 / null | 2 | 管理画面の「更新」での、メジャーバージョンの自動更新の設定（`auto_update_core_major`。`'enabled'` か `'unset'`）。設定したことがなければ `null` |
 | `php.version` | 文字列 | 1 | PHP のバージョン（`PHP_VERSION`） |
+| `php.limits.memory_limit` | 文字列 / null | 4 | PHP の `memory_limit`（`ini_get()` のまま。`'256M'`、`'-1'` など）。この返事を作っているときの値で、WordPress が `WP_MEMORY_LIMIT` まで上げていることがある。取れなければ `null`（下の3つも同じ） |
+| `php.limits.upload_max_filesize` | 文字列 / null | 4 | PHP の `upload_max_filesize` |
+| `php.limits.post_max_size` | 文字列 / null | 4 | PHP の `post_max_size` |
+| `php.limits.max_execution_time` | 文字列 / null | 4 | PHP の `max_execution_time`（秒。`'0'` は上限なし） |
+| `php.limits.wp_memory_limit` | 文字列 / null | 4 | 定数 `WP_MEMORY_LIMIT` の値（通常の画面のメモリの上限）。定義されていなければ `null` |
+| `php.limits.wp_max_memory_limit` | 文字列 / null | 4 | 定数 `WP_MAX_MEMORY_LIMIT` の値（管理画面と更新のときのメモリの上限）。定義されていなければ `null` |
 | `database.server` | 文字列 | 1 | DB サーバーのバージョン（`SELECT VERSION()` の結果）。MariaDB は `10.6.12-MariaDB-log` のように名前が入る。取れなければ空文字 |
 | `web_server` | 文字列 | 1 | `$_SERVER['SERVER_SOFTWARE']` のまま。サーバーの設定で `Apache` のように名前だけのこともある。取れなければ空文字 |
+| `hosts.db` | 文字列 / null | 4 | DB のホスト名（定数 `DB_HOST`）。ポートの指定（`:3307` など）は残す。ソケットのパス（`localhost:/tmp/mysql.sock` など）は、サーバーの中のパスを返さないために外す。サーバーによっては `localhost` だけ。定義されていないか空なら `null` |
+| `hosts.web` | 文字列 / null | 4 | ウェブサーバーのホスト名（`gethostname()`。使えなければ `php_uname('n')`）。取れなければ `null` |
 | `plugins` | 配列 | 1 | インストールされているプラグイン（有効・無効の両方）。下の表 |
 | `plugins_updates_checked_at` | 文字列 / null | 1 | WordPress がプラグインの更新を最後に確認した日時。記録がなければ `null` |
 | `themes` | 配列 | 2 | インストールされているテーマ（有効・無効の両方）。下の表 |
 | `themes_updates_checked_at` | 文字列 / null | 2 | WordPress がテーマの更新を最後に確認した日時。記録がなければ `null` |
+| `mu_plugins` | 配列 | 4 | mu-plugins のディレクトリの直下にあるプラグイン（`get_mu_plugins()`）。なければ空の配列。下の表 |
+| `dropins` | 配列 | 4 | wp-content にあるドロップイン（`advanced-cache.php`、`object-cache.php`、`db.php` など。`get_dropins()` で、WordPress が知っている名前のものだけ）。なければ空の配列。下の表 |
 | `debug.wp_debug` | 真偽値 | 2 | 定数 `WP_DEBUG` がオンか |
 | `debug.wp_debug_display` | 真偽値 / null | 2 | 定数 `WP_DEBUG_DISPLAY` の値。定義されていなければ `null`（WordPress は通常 `true` を定義する。`WP_DEBUG` がオフのときは効かない） |
 | `debug.wp_debug_log` | 真偽値 / 文字列 | 2 | 定数 `WP_DEBUG_LOG` の値。ログのファイルを指定しているときはそのパス |
@@ -170,6 +206,14 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 | `update` | 文字列 / null | 2 | 新しい版のバージョン。更新がなければ `null` |
 | `auto_update` | 真偽値 / null | 2 | 管理画面で自動更新をオンにしているか。WordPress 5.5 より前は `null` |
 
+### `mu_plugins`・`dropins` の各項目
+
+| 項目 | 型 | 版 | 内容 |
+|---|---|---|---|
+| `file` | 文字列 | 4 | ファイル名（例：`object-cache.php`）。パスは入らない |
+| `name` | 文字列 / null | 4 | ヘッダーの `Plugin Name` のまま。書かれていなければ `null`（WordPress が代わりにファイル名を入れることがある） |
+| `version` | 文字列 / null | 4 | ヘッダーの `Version` のまま。書かれていなければ `null` |
+
 ### `backups` の各項目
 
 各プラグインが WordPress の設定に残している記録を読んだものです。保存先の設定にはクラウドの認証情報が入っているので、種類の名前だけを返します。
@@ -194,6 +238,7 @@ SRN Site Reporter が管理サーバーに返す JSON の形式です。**この
 
 | format | プラグインの版 | 内容 |
 |---|---|---|
+| 4 | 0.5.0 | 項目を追加（PHP の上限値と WordPress のメモリの上限、DB とウェブサーバーのホスト名、mu-plugins とドロップインの一覧）。format 3 の項目は変えていない |
 | 3 | 0.3.0 | `backups`（バックアッププラグインの最後の実行と成功、保存先の種類）を追加 |
 | 2 | 0.2.0 | 項目を追加（サイトアドレスの設定値、検索エンジンの表示設定、本体の自動更新の設定、プラグインの自動更新、テーマの一覧、エラー表示の設定、管理者の人数）。format 1 の項目は変えていない |
 | 1 | 0.1.0 | 最初の形式 |

@@ -11,7 +11,7 @@ namespace SrnSiteReporter;
  */
 class Reporter
 {
-	const FORMAT = 3;
+	const FORMAT = 4;
 
 	/**
 	 * @return array
@@ -55,15 +55,22 @@ class Reporter
 			),
 			'php' => array(
 				'version' => PHP_VERSION,
+				'limits' => self::phpLimits(),
 			),
 			'database' => array(
 				'server' => self::databaseServer(),
 			),
 			'web_server' => $webServer,
+			'hosts' => array(
+				'db' => self::databaseHost(),
+				'web' => self::webHost(),
+			),
 			'plugins' => self::plugins($installed, $pluginUpdates),
 			'plugins_updates_checked_at' => self::checkedAt($pluginUpdates),
 			'themes' => self::themes($themeUpdates),
 			'themes_updates_checked_at' => self::checkedAt($themeUpdates),
+			'mu_plugins' => self::fileList(get_mu_plugins()),
+			'dropins' => self::fileList(get_dropins()),
 			'debug' => self::debug(),
 			'users' => self::users(),
 			'backups' => Backups::collect($installed),
@@ -243,6 +250,91 @@ class Reporter
 		$items = get_site_option('auto_update_' . $type . 's', array());
 
 		return is_array($items) ? array_values(array_filter($items, 'is_string')) : array();
+	}
+
+	/**
+	 * mu-plugins かドロップインの一覧（get_mu_plugins()・get_dropins() の結果から）。
+	 * 名前と版はファイルのヘッダーのまま。書かれていなければ null。
+	 *
+	 * @param array $files ファイル名 => ヘッダー
+	 * @return array
+	 */
+	private static function fileList($files)
+	{
+		$list = array();
+
+		foreach ($files as $file => $data) {
+			$list[] = array(
+				'file' => (string) $file,
+				'name' => isset($data['Name']) && $data['Name'] !== '' ? (string) $data['Name'] : null,
+				'version' => isset($data['Version']) && $data['Version'] !== '' ? (string) $data['Version'] : null,
+			);
+		}
+
+		return $list;
+	}
+
+	/**
+	 * PHP の上限値（ini_get() のまま）と、WordPress のメモリの上限の定数。
+	 * memory_limit は、この返事を作っているときの値（WordPress が WP_MEMORY_LIMIT まで上げていることがある）。
+	 *
+	 * @return array
+	 */
+	private static function phpLimits()
+	{
+		$limits = array();
+
+		foreach (array('memory_limit', 'upload_max_filesize', 'post_max_size', 'max_execution_time') as $name) {
+			$value = ini_get($name);
+			$limits[$name] = is_string($value) ? $value : null;
+		}
+
+		foreach (array('WP_MEMORY_LIMIT', 'WP_MAX_MEMORY_LIMIT') as $name) {
+			$value = defined($name) ? constant($name) : null;
+			$limits[strtolower($name)] = is_scalar($value) ? (string) $value : null;
+		}
+
+		return $limits;
+	}
+
+	/**
+	 * DB のホスト名（定数 DB_HOST）。ポートの指定は残し、ソケットのパス（localhost:/tmp/mysql.sock など）は外す。
+	 * サーバーの中の絶対パスを返さないため。定義されていないか空なら null。
+	 *
+	 * @return string|null
+	 */
+	private static function databaseHost()
+	{
+		if (!defined('DB_HOST') || !is_string(constant('DB_HOST'))) {
+			return null;
+		}
+
+		$host = constant('DB_HOST');
+		$slash = strpos($host, '/');
+
+		if ($slash !== false) {
+			$colon = strrpos(substr($host, 0, $slash), ':');
+			$host = $colon === false ? '' : substr($host, 0, $colon);
+		}
+
+		return $host === '' ? null : $host;
+	}
+
+	/**
+	 * ウェブサーバーのホスト名（gethostname()。使えなければ php_uname('n')）。取れなければ null。
+	 *
+	 * @return string|null
+	 */
+	private static function webHost()
+	{
+		// disable_functions で止められている関数は、function_exists() が false を返す
+		$name = function_exists('gethostname') ? gethostname() : false;
+
+		if (!is_string($name) || $name === '') {
+			$name = function_exists('php_uname') ? php_uname('n') : false;
+		}
+
+		return is_string($name) && $name !== '' ? $name : null;
 	}
 
 	/**
